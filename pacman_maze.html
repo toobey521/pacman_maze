@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>吃豆人迷宫</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#000;min-height:100vh;display:flex;justify-content:center;align-items:center;font-family:sans-serif;overflow:hidden}
+#app{width:100%;max-width:500px;position:relative}
+#home{display:none;width:100%;padding:30px 20px;background:linear-gradient(180deg,#1a0033,#000066);border-radius:24px;text-align:center;border:2px solid rgba(255,200,0,0.2)}
+#home.active{display:block}
+.title{font-size:38px;color:#ffe000;text-shadow:0 0 20px #ff0,0 0 40px #ff8c00;margin-bottom:4px}
+.sub{font-size:13px;color:#ffcc00;margin-bottom:16px}
+.warn{background:rgba(255,152,0,0.1);border:1px solid #ff9800;border-radius:10px;padding:10px;margin-bottom:16px;color:#ffcc80;font-size:11px;line-height:1.5;text-align:left}
+.lvls{display:flex;flex-direction:column;gap:10px;margin-bottom:16px}
+.lbtn{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-radius:12px;border:2px solid rgba(255,200,0,0.2);background:linear-gradient(135deg,rgba(255,200,0,0.12),rgba(255,100,0,0.08));cursor:pointer;color:#fff;transition:all .3s}
+.lbtn:hover{border-color:#ff0;box-shadow:0 0 15px rgba(255,200,0,0.3)}
+.lbtn.locked{opacity:0.4;cursor:not-allowed}
+.lbtn.locked:hover{box-shadow:none}
+.ln{font-weight:bold;font-size:17px;color:#ffe000}
+.ld{font-size:11px;color:#cc9900}
+.ls{color:#ffc107;font-size:14px}
+#game{display:none;width:100%;background:linear-gradient(180deg,#1a0033,#000066);border-radius:24px;border:2px solid rgba(255,200,0,0.2);position:relative}
+#game.active{display:block}
+.hud{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;color:#ffe000;font-size:12px}
+.hp{display:flex;align-items:center;gap:4px}
+.hpb{width:70px;height:7px;background:rgba(255,255,255,0.1);border-radius:4px;overflow:hidden;border:1px solid rgba(255,200,0,0.2)}
+.hpi{height:100%;background:linear-gradient(90deg,#f44,#fc0,#4f4);border-radius:4px;transition:width .4s}
+.btns{display:flex;justify-content:center;gap:8px;padding:3px 12px 5px}
+.btns button{padding:3px 11px;border-radius:16px;border:1px solid rgba(255,200,0,0.2);background:rgba(255,200,0,0.1);color:#ffcc00;font-size:11px;cursor:pointer}
+.btns button:hover{background:rgba(255,200,0,0.3)}
+canvas{display:block;margin:0 auto;width:100%;max-width:460px;touch-action:none}
+#cel{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:1000;justify-content:center;align-items:center;flex-direction:column}
+#cel.show{display:flex}
+#cel canvas{position:absolute;top:0;left:0;width:100%;height:100%;z-index:0}
+.cel-over{position:relative;z-index:10;text-align:center}
+.ct{font-size:44px;color:#ffe000;text-shadow:0 0 30px #ff0;animation:bounce .6s;margin-bottom:6px}
+@keyframes bounce{0%{transform:scale(0)}50%{transform:scale(1.3)}100%{transform:scale(1)}}
+.cs{color:#fff;font-size:16px;margin-bottom:16px}
+.cb{padding:12px 40px;border-radius:50px;border:none;background:linear-gradient(135deg,#ffcc00,#f60);color:#000;font-size:17px;cursor:pointer;font-weight:bold}
+.cb:hover{transform:scale(1.1)}
+#vic{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:linear-gradient(180deg,#1a0033,#000066);z-index:1000;justify-content:center;align-items:center;flex-direction:column;overflow:hidden}
+#vic.show{display:flex}
+.vt{font-size:34px;color:#ffe000;text-shadow:0 0 30px #ff0;z-index:10;margin-bottom:6px;animation:bounce .8s}
+.vs{color:#ffcc00;font-size:15px;z-index:10;margin-bottom:14px}
+.vcb{padding:12px 40px;border-radius:50px;border:none;background:linear-gradient(135deg,#ffcc00,#f60);color:#000;font-size:18px;cursor:pointer;font-weight:bold;z-index:10}
+.vcb:hover{transform:scale(1.1)}
+.vcv{position:absolute;top:0;left:0;width:100%;height:100%}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="home" class="active">
+<div class="title">👾 吃豆人迷宫</div>
+<div class="sub">吃豆走迷宫，躲避怪物！</div>
+<div class="warn">⚠️ 防沉迷提示：本游戏适合所有年龄段，建议每次游戏不超过30分钟，注意保护视力，合理安排时间。</div>
+<div class="lvls" id="lvls"></div>
+<div style="color:#cc9900;font-size:11px">⬆️⬇️⬅️➡️ 方向键 / 触屏滑动 · 吃完全部🟡过关</div>
+</div>
+<div id="game">
+<div class="hud">
+<span id="hl">🌙 第1关</span>
+<span class="hp">❤️<div class="hpb"><div class="hpi" id="hpFill"></div></div><span id="hpT">99</span></span>
+<span id="hpR">🟡0 🦎0</span>
+</div>
+<div class="btns">
+<button id="pauseBtn">⏸️ 暂停</button>
+<button id="restartBtn">🔄 重来</button>
+<button id="homeBtn">🏠 主页</button>
+</div>
+<canvas id="gc" width="460" height="460"></canvas>
+</div>
+</div>
+<div id="cel">
+<canvas id="celCanvas"></canvas>
+<div class="cel-over">
+<div class="ct" id="celT">🎉 过关！</div>
+<div class="cs" id="celS"></div>
+<button class="cb" id="celB">下一关 ➜</button>
+</div>
+</div>
+<div id="vic">
+<div class="vt">🏆 全部通关！</div>
+<div class="vs">30个吃豆人围圈跳舞庆祝！🎊</div>
+<button class="vcb" id="vRst">再玩一次 🔄</button>
+<canvas class="vcv" id="vcv"></canvas>
+</div>
+<script>
+// 1=墙 0=路 2=起点 4=豆  (无出口, 全封闭)
+var MAZES = [
+[ // 第1关 - 星光小径
+[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+[2,4,0,4,0,4,0,4,0,4,0,4,0,4,0,4,0,4,0,4,0,4,1],
+[1,0,1,1,1,0,1,1,1,0,1,1,1,0,1,1,1,0,1,1,1,0,1],
+[1,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,1],
+[1,0,1,0,1,1,1,0,1,1,1,1,1,0,1,1,1,1,1,0,1,0,1],
+[1,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,1],
+[1,0,1,0,1,0,1,0,1,1,1,0,1,1,1,0,1,1,1,0,1,0,1],
+[1,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,1],
+[1,0,1,1,1,0,1,1,1,0,1,1,1,1,1,0,1,1,1,1,1,0,1],
+[1,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,1],
+[1,0,1,1,1,0,1,1,1,0,1,1,0,1,1,0,1,1,1,0,1,0,1],
+[1,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,1],
+[1,0,1,1,1,0,1,1,1,1,1,0,1,1,1,0,1,1,1,1,1,0,1],
+[1,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,1],
+[1,0,1,1,1,0,1,1,1,1,1,0,1,1,1,1,1,0,1,1,1,0,1],
+[1,4,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,4,1],
+[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1],
+[1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,0,1],
+[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+],
+[ // 第2关 - 暗影通道
+[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+[2,4,0,4,4,0,4,0,0,4,4,0,0,4,4,0,0,4,0,4,4,4,1],
+[1,0,1,1,1,1,0,1,1,1,1,0,1,1,1,1,0,1,1,1,1,0,1],
+[1,4,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,4,1],
+[1,1,1,1,0,1,1,1,1,0,1,1,1,0,1,1,1,1,1,1,1,0,1],
+[1,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,1],
+[1,0,1,1,1,1,0,1,1,1,1,0,1,1,1,0,1,1,1,1,1,0,1],
+[1,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,1],
+[1,1,1,1,1,1,0,1,1,1,1,1,1,0,1,1,1,1,0,0,1,0,1],
+[1,4,0,0,0,0,0,0,0,4,4,0,0,0,0,0,0,0,0,0,0,4,1],
+[1,0,1,1,1,0,1,1,1,0,1,1,1,0,1,1,1,1,1,1,1,0,1],
+[1,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,1],
+[1,1,1,0,1,1,1,0,1,1,1,1,1,1,1,0,1,1,1,1,1,0,1],
+[1,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,1],
+[1,0,1,1,1,1,1,1,1,1,1,0,1,1,1,1,0,1,1,1,1,0,1],
+[1,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,1],
+[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,0,1],
+[1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,0,0,0,0,0,4,1],
+[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+],
+[ // 第3关 - 终极迷宫
+[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+[2,4,0,4,0,4,0,4,0,4,0,4,0,4,0,4,0,4,0,4,0,4,1],
+[1,0,1,1,1,0,1,1,1,0,1,1,1,0,1,1,1,0,1,1,1,0,1],
+[1,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,1],
+[1,0,1,0,1,0,1,1,1,0,1,1,1,0,1,1,1,0,1,0,1,0,1],
+[1,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,1],
+[1,0,1,0,1,1,1,0,1,1,1,1,1,1,1,0,1,1,1,0,1,0,1],
+[1,4,0,0,0,0,0,0,0,4,4,4,4,4,0,0,0,0,0,0,0,4,1],
+[1,0,1,0,1,0,1,1,1,0,1,1,1,0,1,1,1,0,1,0,1,0,1],
+[1,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,1],
+[1,0,1,0,1,0,1,1,1,0,1,1,1,0,1,1,1,0,1,0,1,0,1],
+[1,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,1],
+[1,0,1,1,1,0,1,1,1,0,1,1,1,0,1,1,1,0,1,1,1,0,1],
+[1,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,1],
+[1,0,1,1,1,0,1,1,1,1,1,0,1,1,1,1,1,0,1,1,1,0,1],
+[1,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,1],
+[1,1,1,1,1,0,1,1,1,1,1,0,1,1,1,1,1,0,1,1,1,0,1],
+[1,4,4,4,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,1],
+[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+],
+];
+var ROWS=19,COLS=23,CELL=20;
+var actx=null,cvs,ctx,animId=null,celCvs=null,celCtx=null,celAnimId=null;
+var G={level:0,hp:99,maxHP:99,paused:false,won:false,musicOn:false,stars:[false,false,false],px:1,py:1,dir:'right',monsters:[],beans:0,beanTotal:0,mTimer:null};
+
+function initA(){if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)()}
+function sfx(f,d,t){
+  if(!actx)return;
+  try{var o=actx.createOscillator(),g=actx.createGain();o.connect(g);g.connect(actx.destination);
+  o.type=t||'sine';o.frequency.value=f;g.gain.setValueAtTime(0.08,actx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,actx.currentTime+d);o.start(actx.currentTime);o.stop(actx.currentTime+d);}catch(e){}
+}
+function playM(){
+  if(G.musicOn||!actx)return;G.musicOn=true;
+  var n=[262,294,330,349,392,349,330,294,262,330,392,440,392,330,294,262],b=0.25;
+  function pn(f,t){var o=actx.createOscillator(),g=actx.createGain();o.connect(g);g.connect(actx.destination);o.type='square';o.frequency.value=f;
+  g.gain.setValueAtTime(0.05,t);g.gain.exponentialRampToValueAtTime(0.01,t+b*0.8);o.start(t);o.stop(t+b);}
+  function lp(){if(!G.musicOn)return;var now=actx.currentTime;n.forEach(function(f,i){pn(f,now+i*b);});setTimeout(lp,n.length*b*1000*0.85);}
+  lp();
+}
+function stopM(){G.musicOn=false}
+function sndCoin(){sfx(880,0.06,'square');setTimeout(function(){sfx(1320,0.06,'square');},50);}
+function sndHit(){sfx(200,0.15,'sawtooth');}
+function sndWin(){[523,587,659,698,784,880,988,1047].forEach(function(f,i){setTimeout(function(){sfx(f,0.2,'triangle');},i*100);});}
+
+function getM(){return MAZES[G.level];}
+function canGo(x,y){return!(x<0||x>=COLS||y<0||y>=ROWS||getM()[y][x]===1);}
+
+function initL(){
+  var m=getM();G.monsters=[];G.beans=0;G.beanTotal=0;
+  for(var r=0;r<ROWS;r++)for(var c=0;c<COLS;c++){
+    if(m[r][c]===2){G.px=c;G.py=r;G.dir='right';}
+    if(m[r][c]===4)G.beanTotal++;
+  }
+  // 豆子加倍：所有空地随机加豆
+  for(var r=0;r<ROWS;r++)for(var c=0;c<COLS;c++){
+    if(m[r][c]===0&&Math.random()<0.6){m[r][c]=4;G.beanTotal++;}
+  }
+  
+  // 每关6个恶魔
+  var dirs=[[0,1],[1,0],[0,-1],[-1,0]];
+  var emos=['👹','👹','👹','👹','👹','👹'];
+  var placed=0,tries=0;
+  while(placed<6&&tries<800){
+    tries++;var rx=1+Math.floor(Math.random()*(COLS-2)),ry=1+Math.floor(Math.random()*(ROWS-2));
+    if(m[ry][rx]===0&&!(rx===G.px&&ry===G.py)){
+      var far=true;
+      for(var i=0;i<G.monsters.length;i++)if(Math.abs(G.monsters[i].x-rx)+Math.abs(G.monsters[i].y-ry)<3)far=false;
+      if(far){G.monsters.push({x:rx,y:ry,dx:dirs[Math.floor(Math.random()*4)][0],dy:dirs[Math.floor(Math.random()*4)][1],emo:emos[placed]});placed++;}
+    }
+  }
+  document.getElementById('hpR').textContent='🟡0/'+G.beanTotal+' 👹6';
+}
+
+function draw(){
+  ctx.clearRect(0,0,460,460);var m=getM();
+  for(var r=0;r<ROWS;r++)for(var c=0;c<COLS;c++){
+    var x=c*CELL,y=r*CELL;
+    if(m[r][c]===1){
+      ctx.fillStyle='#2255aa';ctx.fillRect(x,y,CELL,CELL);
+      ctx.fillStyle='#3366cc';ctx.fillRect(x+2,y+2,CELL-4,CELL-4);
+    }else if(m[r][c]===2){
+      ctx.fillStyle='#00cc66';ctx.fillRect(x+3,y+3,CELL-6,CELL-6);
+      ctx.fillStyle='#fff';ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText('S',x+10,y+10);
+    }else if(m[r][c]===4){
+      ctx.fillStyle='#ffdd44';ctx.shadowColor='#ff0';ctx.shadowBlur=6;
+      ctx.beginPath();ctx.arc(x+10,y+10,3,0,Math.PI*2);ctx.fill();
+      ctx.shadowBlur=0;
+    }
+  }
+  G.monsters.forEach(function(mo){
+    ctx.font='22px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(mo.emo,mo.x*CELL+10,mo.y*CELL+10);
+  });
+  var cx=G.px*CELL+10,cy=G.py*CELL+10;
+  var ma=0.15+Math.sin(Date.now()*0.01)*0.12;
+  var angles={'right':[ma,Math.PI*2-ma],'left':[Math.PI+ma,Math.PI-ma],'up':[Math.PI*1.5+ma,Math.PI*1.5-ma],'down':[Math.PI*0.5+ma,Math.PI*0.5-ma]};
+  var a=angles[G.dir]||angles['right'];
+  ctx.fillStyle='#ffe000';ctx.shadowColor='#ff0';ctx.shadowBlur=12;
+  ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,9,a[0],a[1]);ctx.closePath();ctx.fill();
+  ctx.shadowBlur=0;
+}
+
+function move(dx,dy){
+  if(G.paused||G.won)return;
+  if(dx===1)G.dir='right';else if(dx===-1)G.dir='left';else if(dy===-1)G.dir='up';else if(dy===1)G.dir='down';
+  var nx=G.px+dx,ny=G.py+dy;
+  if(canGo(nx,ny)){
+    G.px=nx;G.py=ny;var m=getM();
+    if(m[ny][nx]===4){m[ny][nx]=0;G.beans++;sndCoin();document.getElementById('hpR').textContent='🟡'+G.beans+'/'+G.beanTotal+' 👹6';if(G.beans>=G.beanTotal)levelDone();}
+    checkHit();
+  }
+}
+function moveM(){
+  if(G.paused||G.won)return;
+  var dirs=[[0,1],[1,0],[0,-1],[-1,0]];
+  G.monsters.forEach(function(mo){
+    if(Math.random()<0.35){var d=dirs[Math.floor(Math.random()*4)];mo.dx=d[0];mo.dy=d[1];}
+    var nx=mo.x+mo.dx,ny=mo.y+mo.dy;
+    if(canGo(nx,ny)){mo.x=nx;mo.y=ny;}else{var d=dirs[Math.floor(Math.random()*4)];mo.dx=d[0];mo.dy=d[1];}
+  });
+  checkHit();
+}
+function checkHit(){
+  G.monsters.forEach(function(mo){
+    if(mo.x===G.px&&mo.y===G.py){G.hp=Math.max(0,G.hp-1);sndHit();upd();if(G.hp<=0)gameOver();}
+  });
+}
+
+document.addEventListener('keydown',function(e){
+  if(e.key.startsWith('Arrow'))e.preventDefault();
+  if(e.key==='ArrowUp')move(0,-1);else if(e.key==='ArrowDown')move(0,1);else if(e.key==='ArrowLeft')move(-1,0);else if(e.key==='ArrowRight')move(1,0);
+});
+var tx=0,ty=0;
+document.getElementById('gc').addEventListener('touchstart',function(e){var t=e.touches[0];tx=t.clientX;ty=t.clientY;});
+document.getElementById('gc').addEventListener('touchend',function(e){
+  var dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;
+  if(Math.abs(dx)>Math.abs(dy))move(dx>0?1:-1,0);else move(0,dy>0?1:-1);
+});
+
+function loop(){if(!G.paused)draw();animId=requestAnimationFrame(loop);}
+function startL(){
+  G.won=false;G.paused=false;
+  cvs=document.getElementById('gc');ctx=cvs.getContext('2d');
+  initL();upd();
+  if(animId)cancelAnimationFrame(animId);
+  if(G.mTimer)clearInterval(G.mTimer);
+  G.mTimer=setInterval(function(){if(!G.paused)moveM();},900);
+  loop();
+}
+function upd(){
+  document.getElementById('hl').textContent='🌙 第'+(G.level+1)+'关';
+  document.getElementById('hpT').textContent=G.hp;
+  document.getElementById('hpFill').style.width=(G.hp/G.maxHP*100)+'%';
+}
+
+// ===== 过关 - 20个吃豆人排成一排跳舞+烟花+彩纸+星星 =====
+function levelDone(){
+  G.won=true;G.stars[G.level]=true;save();sndWin();
+  if(G.mTimer)clearInterval(G.mTimer);
+  if(G.level>=2){
+    document.getElementById('cel').classList.remove('show');
+    document.getElementById('game').classList.remove('active');
+    showVic();return;
+  }
+  document.getElementById('celT').textContent='🎉 第'+(G.level+1)+'关过关！';
+  document.getElementById('celS').textContent='🟡吃掉'+G.beans+'个豆 ❤️剩余'+G.hp+'生命';
+  document.getElementById('celB').textContent='下一关 ➜';
+  document.getElementById('celB').onclick=function(){
+    document.getElementById('cel').classList.remove('show');
+    if(celAnimId){cancelAnimationFrame(celAnimId);celAnimId=null;}
+    G.level++;document.getElementById('game').classList.add('active');startL();
+  };
+  document.getElementById('cel').classList.add('show');
+  showCelDance();
+}
+
+function showCelDance(){
+  var cv=document.getElementById('celCanvas');if(!cv)return;
+  var c=cv.getContext('2d');cv.width=window.innerWidth;cv.height=window.innerHeight;
+  var pacs=[];
+  for(var i=0;i<20;i++)pacs.push({x:cv.width/21*(i+1),y:cv.height*0.65,sz:10+Math.random()*5,sp:0.04+Math.random()*0.03,off:Math.random()*Math.PI*2});
+  var fr=0;
+  function an(){
+    c.clearRect(0,0,cv.width,cv.height);fr++;
+    // 星星
+    for(var i=0;i<50;i++){
+      c.fillStyle='rgba(255,255,255,'+(0.1+Math.sin(fr*0.03+i)*0.08)+')';
+      c.beginPath();c.arc((i*37+fr*0.3)%cv.width,(i*23+5)%cv.height,1+Math.random()*1.5,0,Math.PI*2);c.fill();
+    }
+    // 烟花
+    for(var f=0;f<5;f++){
+      var fx=((f*0.2+0.1)+Math.sin(fr*0.008+f)*0.08)*cv.width;
+      var fy=(0.2+Math.sin(fr*0.015+f*1.5)*0.1)*cv.height;
+      var clrs=['#ff0','#f44','#4f4','#44f','#f4f','#0ff','#f80','#fff'];
+      for(var j=0;j<12;j++){
+        var ang=j/12*Math.PI*2+fr*0.015;
+        var dist=10+Math.sin(fr*0.04+j*2)*8+Math.sin(fr*0.02)*5;
+        c.fillStyle=clrs[(f+j)%clrs.length];
+        c.globalAlpha=0.4+Math.sin(fr*0.08+j)*0.3;
+        c.beginPath();c.arc(fx+Math.cos(ang)*dist,fy+Math.sin(ang)*dist,2+Math.sin(fr*0.08+j)*1.5,0,Math.PI*2);c.fill();
+      }
+      c.globalAlpha=1;
+    }
+    // 彩纸飘落
+    for(var i=0;i<60;i++){
+      c.fillStyle=['#ff0','#f44','#4f4','#44f','#f4f','#0ff','#f80','#fff'][i%8];
+      c.globalAlpha=0.5+Math.sin(fr*0.05+i)*0.3;
+      var px=(i*31+fr*1.2+i*7)%cv.width;
+      var py=(fr*1.5+i*11)%cv.height;
+      c.fillRect(px,py,3+Math.sin(fr*0.08+i)*2,3+Math.cos(fr*0.08+i)*2);
+      c.globalAlpha=1;
+    }
+    // 20个吃豆人排成一排跳舞
+    pacs.forEach(function(p,i){
+      p.y=p.y+Math.sin(fr*p.sp+p.off)*0.6;
+      var ma=0.2+Math.sin(fr*0.07+i*0.3)*0.12;
+      c.fillStyle='#ffe000';c.shadowColor='#ff0';c.shadowBlur=6;
+      c.beginPath();c.moveTo(p.x,p.y);
+      c.arc(p.x,p.y,p.sz,ma,Math.PI*2-ma);
+      c.closePath();c.fill();
+      c.shadowBlur=0;
+    });
+    celAnimId=requestAnimationFrame(an);
+  }
+  an();
+}
+
+function gameOver(){
+  G.won=true;stopM();if(G.mTimer)clearInterval(G.mTimer);
+  setTimeout(function(){alert('💔 生命值归零！重来本关');G.hp=G.maxHP;G.won=false;if(animId)cancelAnimationFrame(animId);startL();playM();},200);
+}
+function toggleP(){G.paused=!G.paused;document.getElementById('pauseBtn').textContent=G.paused?'▶️ 继续':'⏸️ 暂停';if(!G.paused)draw();}
+function rst(){G.hp=G.maxHP;G.won=false;G.paused=false;document.getElementById('pauseBtn').textContent='⏸️ 暂停';if(G.mTimer)clearInterval(G.mTimer);startL();}
+function home(){
+  G.paused=true;stopM();if(animId)cancelAnimationFrame(animId);if(G.mTimer)clearInterval(G.mTimer);
+  if(celAnimId){cancelAnimationFrame(celAnimId);celAnimId=null;}
+  document.getElementById('game').classList.remove('active');document.getElementById('home').classList.add('active');renderH();
+}
+
+// ===== 通关 =====
+function showVic(){
+  stopM();
+  document.getElementById('vic').classList.add('show');
+  var cv=document.getElementById('vcv'),c=cv.getContext('2d');
+  cv.width=window.innerWidth;cv.height=window.innerHeight;
+  var pacs=[];
+  for(var i=0;i<30;i++)pacs.push({a:i/30*Math.PI*2,r:80+Math.random()*40,sp:0.008+Math.random()*0.008,off:Math.random()*Math.PI*2,sz:12+Math.random()*6});
+  var fr=0;
+  function an(){
+    c.clearRect(0,0,cv.width,cv.height);fr++;
+    for(var i=0;i<40;i++){
+      c.fillStyle='rgba(255,255,255,'+(0.08+Math.sin(fr*0.03+i)*0.07)+')';
+      c.beginPath();c.arc((i*35+fr*0.2)%cv.width,(i*25+10)%cv.height,1+(i%2),0,Math.PI*2);c.fill();
+    }
+    pacs.forEach(function(p,i){
+      var ang=p.a+fr*p.sp;var rr=p.r+Math.sin(fr*0.03+p.off)*8;
+      var x=cv.width/2+Math.cos(ang)*rr,y=cv.height/2+Math.sin(ang)*rr;
+      var mo=0.2+Math.sin(fr*0.1+i)*0.1;
+      c.fillStyle='#ffe000';c.shadowColor='#ff0';c.shadowBlur=10;
+      c.beginPath();c.moveTo(x,y);c.arc(x,y,p.sz,mo,Math.PI*2-mo);c.closePath();c.fill();c.shadowBlur=0;
+    });
+    if(fr<600)requestAnimationFrame(an);
+  }
+  an();
+}
+
+function save(){try{localStorage.setItem('pmS',JSON.stringify(G.stars));}catch(e){}}
+function load(){try{var s=localStorage.getItem('pmS');if(s)G.stars=JSON.parse(s);}catch(e){}}
+
+function renderH(){
+  load();
+  var g=document.getElementById('lvls');g.innerHTML='';
+  var names=['星光小径','暗影通道','终极迷宫'];
+  var icons=['🌱','🔥','👑'];
+  var descs=['6只👹恶魔出没','6只👹恶魔巡逻','6只👹恶魔守卫'];
+  for(var i=0;i<3;i++){
+    var b=document.createElement('div');b.className='lbtn';
+    var ok=i===0||G.stars[i-1];
+    if(!ok)b.classList.add('locked');
+    b.innerHTML='<div><div class="ln">'+icons[i]+' 第'+(i+1)+'关 · '+names[i]+'</div><div class="ld">'+descs[i]+'</div></div><div class="ls">'+(G.stars[i]?'⭐':'☆')+'</div>';
+    b.onclick=(function(lv){return function(){
+      if(lv>0&&!G.stars[lv-1]){alert('🔒 先通过上一关！');return;}
+      initA();playM();
+      G.level=lv;G.hp=G.maxHP;
+      document.getElementById('home').classList.remove('active');
+      document.getElementById('game').classList.add('active');
+      document.getElementById('pauseBtn').textContent='⏸️ 暂停';
+      startL();
+    };})(i);
+    g.appendChild(b);
+  }
+}
+
+document.getElementById('pauseBtn').onclick=toggleP;
+document.getElementById('restartBtn').onclick=rst;
+document.getElementById('homeBtn').onclick=home;
+document.getElementById('vRst').onclick=function(){
+  document.getElementById('vic').classList.remove('show');
+  G.level=0;G.hp=G.maxHP;G.stars=[false,false,false];G.paused=false;G.won=false;
+  localStorage.removeItem('pmS');
+  if(animId)cancelAnimationFrame(animId);if(G.mTimer)clearInterval(G.mTimer);
+  if(celAnimId){cancelAnimationFrame(celAnimId);celAnimId=null;}
+  renderH();document.getElementById('home').classList.add('active');
+};
+renderH();
+</script>
+</body>
+</html>
